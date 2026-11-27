@@ -128,8 +128,8 @@
 
       /* ---------- Shared bits ---------- */
       .topbar{ padding:14px 20px 2px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
-      .greet-small{ font-size:13.5px; font-weight:700; letter-spacing:.13em; color:var(--muted); text-transform:uppercase; }
-      .greet-big{ font-family:var(--font-display); font-size:34px; font-weight:700; letter-spacing:-.02em; line-height:1.04; margin-top:4px; color:var(--ink); }
+      .greet-small{ font-size:16px; font-weight:700; letter-spacing:.13em; color:var(--muted); text-transform:uppercase; }
+      .greet-big{ font-family:var(--font-display); font-size:48px; font-weight:700; letter-spacing:-.02em; line-height:1; margin-top:4px; color:var(--ink); }
       .date-line{ margin-top:5px; font-size:13.5px; color:var(--muted); font-weight:500; }
       .streak-chip{
         flex:none; display:flex; align-items:center; gap:6px;
@@ -169,7 +169,7 @@
       .hero{
         display:block; width:100%;
         overflow:hidden;
-        padding:20px;
+        padding:16px;
         background-color:var(--ink);
         background-image:
           radial-gradient(280px 280px at 94% -14%, rgba(198,242,50,.20), rgba(198,242,50,0) 62%),
@@ -199,15 +199,15 @@
       .pill svg{ width:13px; height:13px; color:var(--ink); }
       .pill.warn{ background:var(--warn); color:#fff; }
       .pill.warn svg{ color:#fff; }
-      .hero-ring{ display:block; width:168px; height:168px; margin:16px auto 0; }
-      .hero-ring svg{ display:block; width:168px; height:168px; }
+      .hero-ring{ display:block; width:132px; height:132px; margin:10px auto 0; }
+      .hero-ring svg{ display:block; width:132px; height:132px; }
       .ring-pct{ font-family:var(--font-display); font-size:40px; font-weight:700; letter-spacing:-.02em; fill:#fff; }
-      .ring-of2{ display:block; text-align:center; font-size:13px; color:#C9CDBB; font-weight:500; margin-top:12px; }
+      .ring-of2{ display:block; text-align:center; font-size:12.5px; color:#C9CDBB; font-weight:500; margin-top:8px; }
       .ring-of2 b{ color:#fff; font-weight:700; }
-      .hero-div{ height:1px; background:rgba(255,255,255,.12); margin:16px 0 14px; }
+      .hero-div{ height:1px; background:rgba(255,255,255,.12); margin:12px 0 10px; }
       .hero-stats{ display:flex; }
       .hstat{ flex:1 1 0; text-align:center; min-width:0; }
-      .hstat b{ font-family:var(--font-display); font-size:18px; font-weight:700; display:block; line-height:1.1; color:#fff; }
+      .hstat b{ font-family:var(--font-display); font-size:16px; font-weight:700; display:block; line-height:1.1; color:#fff; }
       .hstat span{ font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#B9BDA9; display:block; margin-top:3px; }
 
       /* ---------- Macros — bar rows ---------- */
@@ -287,7 +287,7 @@
       .wo-done-note{ margin-top:12px; color:var(--ink); font-weight:600; font-size:14px; position:relative; z-index:1; }
 
       /* ---------- Hero NET line ---------- */
-      .hero-net{ margin-top:13px; text-align:center; font-size:13px; color:#C9CDBB; font-weight:500; }
+      .hero-net{ margin-top:9px; text-align:center; font-size:12.5px; color:#C9CDBB; font-weight:500; }
       .hero-net b{ color:var(--lime); font-weight:700; }
 
       /* ---------- Today's session — Fitpass-style dark card (plain block, height from content) ---------- */
@@ -1060,7 +1060,7 @@
                 </div>
               </div>
               <div class="hero-ring">
-                <svg width="168" height="168" viewBox="0 0 168 168" role="img" aria-label="Calories progress ring">
+                <svg width="132" height="132" viewBox="0 0 168 168" role="img" aria-label="Calories progress ring">
                   <defs>
                     <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stop-color="#E4FF7A"/>
