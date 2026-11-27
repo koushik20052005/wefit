@@ -18,6 +18,20 @@ gradle assembleDebug
 (the wrapper jar is a standard Gradle file — download it from the Gradle
 distribution if it is missing from your checkout).
 
+## Home screen widget
+
+The APK includes a WeFit home screen widget (like Duolingo's): today's kcal
+(big), protein bar and day streak on a dark card with lime accents; tapping
+it opens the app. Add it from the launcher: long-press home screen →
+Widgets → WeFit → drag it on.
+
+How it works: the web app calls `Android.saveWidgetData(...)` (see
+`MainActivity.WidgetBridge`) after every data change; MainActivity writes
+today's numbers to SharedPreferences (`wefit_widget`) and refreshes the
+widget (`WeFitWidgetProvider`). The widget also refreshes every 30 minutes
+from the last saved values. The bridge call is guarded in JS, so the same
+HTML works as a plain website with no bridge present.
+
 ## Notes
 
 - Package: `com.wefit.app`, version 1.0, minSdk 24.
