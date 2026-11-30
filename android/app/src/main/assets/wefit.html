@@ -1405,11 +1405,24 @@
                   <button class="btn-danger" id="clear-all">Clear all data</button>
                 </div>
               </div>
+              <div class="set-item" id="item-backup">
+                <button class="set-row" data-setrow aria-label="Backup and restore">
+                  <span class="set-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+                  <span class="set-name">Backup &amp; restore</span>
+                  <span class="set-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
+                </button>
+                <div class="set-panel">
+                  <p>Your data is also saved in Downloads as wefit-backup.json after every change — so it comes back even if you uninstall the app and install it again.</p>
+                  <button class="btn-lime" id="backup-save">Save backup now</button>
+                  <button class="btn-ghost" id="backup-restore" style="margin-top:8px">Restore backup</button>
+                  <input type="file" id="backup-import-file" accept=".json,application/json" hidden />
+                </div>
+              </div>
             </div>
 
             <div class="privacy-note">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-              <p><b>Data stays on your phone.</b> Your food log, goals and PIN live only in this device's storage — nothing is uploaded anywhere.</p>
+              <p><b>Data stays on your phone.</b> Your food log, goals and PIN live only in this device's storage — nothing is uploaded anywhere. The app also keeps a backup copy in your Downloads folder, so reinstalling brings your data back.</p>
             </div>
             <div class="version">WeFit · Fuel your day</div>
           </div>
@@ -1776,7 +1789,65 @@
       var sw = $("theme-switch");
       if (sw){ sw.classList.toggle("on", dark); sw.setAttribute("aria-checked", dark ? "true" : "false"); }
     }
-    function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){} }
+    function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){} backupState(); }
+    /* ==================== BACKUP ==================== */
+    // A backup copy of everything (food log, goals, weights, PIN, AI keys)
+    // is saved in the phone's Downloads folder after every change, so the
+    // data comes back even if the app is uninstalled and reinstalled.
+    // On the plain website there is no Android bridge, so this is a no-op
+    // there and the Me screen offers a manual download instead.
+    function backupPayload(){
+      var p = { v: 1, state: state, ai: {} };
+      try {
+        p.ai.model = localStorage.getItem("wefit_ai_model") || "gemini";
+        Object.keys(AI_MODELS).forEach(function(m){
+          var k = localStorage.getItem(AI_MODELS[m].keyName);
+          if (k) p.ai[m] = k;
+        });
+      } catch(e){}
+      return JSON.stringify(p);
+    }
+    function backupState(){
+      try {
+        if (!window.Android || typeof window.Android.saveBackup !== "function") return;
+        window.Android.saveBackup(backupPayload());
+      } catch(e){}
+    }
+    function parseBackup(raw){
+      try {
+        var p = JSON.parse(raw);
+        var b = (p && p.state) ? p.state : p;
+        if (!b || typeof b !== "object" || !b.goals || !b.logs) return null;
+        if (!b.customFoods) b.customFoods = [];
+        if (!b.history) b.history = {};
+        if (!b.workoutHistory) b.workoutHistory = [];
+        if (!b.burned) b.burned = {};
+        if (!b.weights) b.weights = [];
+        if (!b.favs) b.favs = [];
+        if (b.theme !== "dark") b.theme = "light";
+        if (p && p.ai){
+          try {
+            if (p.ai.model && AI_MODELS[p.ai.model]) localStorage.setItem("wefit_ai_model", p.ai.model);
+            Object.keys(AI_MODELS).forEach(function(m){
+              if (p.ai[m]) localStorage.setItem(AI_MODELS[m].keyName, p.ai[m]);
+            });
+          } catch(e){}
+          if (typeof aiRefreshKeyUI === "function") aiRefreshKeyUI();
+        }
+        return b;
+      } catch(e){ return null; }
+    }
+    function restoreFromBridge(){
+      try {
+        if (!window.Android || typeof window.Android.readBackup !== "function") return false;
+        var raw = window.Android.readBackup();
+        if (!raw) return false;
+        var b = parseBackup(raw);
+        if (!b) return false;
+        state = b;
+        return true;
+      } catch(e){ return false; }
+    }
     function allFoods(){ return FOODS.concat(state.customFoods); }
     function dayItems(key){ return state.logs[key] || []; }
     function dayTotals(key){
@@ -2852,10 +2923,16 @@
 
     /* ==================== EVENTS ==================== */
     function init(){
+      var hadLocalData = false;
+      try { hadLocalData = !!localStorage.getItem(STORE_KEY); } catch(e){}
       state = loadState();
+      // Fresh install after an uninstall: bring the data back from the
+      // Downloads backup instead of starting empty.
+      var backupRestored = !hadLocalData && restoreFromBridge();
       save();
       syncWidget();
       applyTheme(false);
+      if (backupRestored) setTimeout(function(){ toast("Your old data is back — restored from backup"); }, 2200);
 
       // Splash → PIN
       setTimeout(function(){ if (currentScreen === "splash") showScreen("pin"); }, 1750);
@@ -3295,6 +3372,53 @@
         applyTheme(false);
         toast("All data cleared");
         renderMe();
+      });
+
+      // Backup & restore (Me → Settings)
+      $("backup-save").addEventListener("click", function(){
+        try {
+          if (window.Android && typeof window.Android.saveBackup === "function"){
+            window.Android.saveBackup(backupPayload());
+            toast("Backup saved in Downloads");
+            return;
+          }
+        } catch(e){}
+        try {
+          var blob = new Blob([backupPayload()], {type:"application/json"});
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "wefit-backup.json";
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+          toast("Backup downloaded");
+        } catch(e){ toast("Could not save backup", true); }
+      });
+      $("backup-restore").addEventListener("click", function(){
+        var handled = false;
+        try {
+          if (window.Android && typeof window.Android.readBackup === "function"){
+            var raw = window.Android.readBackup();
+            if (raw){
+              var b = parseBackup(raw);
+              if (b){ state = b; save(); syncWidget(); applyTheme(false); renderHome(false); renderMe(); toast("Backup restored"); }
+              else toast("That backup could not be read", true);
+            } else toast("No backup found in Downloads yet", true);
+            handled = true;
+          }
+        } catch(e){}
+        if (!handled) $("backup-import-file").click();
+      });
+      $("backup-import-file").addEventListener("change", function(){
+        var f = this.files && this.files[0];
+        if (!f) return;
+        var r = new FileReader();
+        r.onload = function(){
+          var b = parseBackup(r.result);
+          if (b){ state = b; save(); syncWidget(); applyTheme(false); renderHome(false); renderMe(); toast("Backup restored"); }
+          else toast("That file is not a WeFit backup", true);
+        };
+        r.readAsText(f);
+        this.value = "";
       });
     }
     document.addEventListener("DOMContentLoaded", init);
