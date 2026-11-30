@@ -1255,16 +1255,22 @@
                 <div id="ai-photo-ui" style="display:none">
                   <label class="btn-lime" for="ai-photo-input" style="margin-top:16px; display:flex; align-items:center; justify-content:center">Take a photo</label>
                   <input type="file" id="ai-photo-input" accept="image/*" capture="environment" hidden />
+                  <div class="segmented" id="ai-model-seg" style="margin:12px 0 0">
+                    <button data-model="gemini" class="on">Gemini</button>
+                    <button data-model="groq">Groq</button>
+                    <button data-model="openai">OpenAI</button>
+                    <button data-model="claude">Claude</button>
+                  </div>
                   <div id="ai-key-box" style="display:none; margin-top:14px; text-align:left">
-                    <p class="ai-note">One-time setup — paste a free Gemini API key. It stays on this phone only, and is never sent anywhere except Google to read your photo.</p>
+                    <p class="ai-note" id="ai-key-note">One-time setup — paste a free Gemini API key. It stays on this phone only, and is never sent anywhere except Google to read your photo.</p>
                     <div class="ai-key-row">
                       <input id="ai-key-input" type="password" placeholder="Paste Gemini API key" autocomplete="off" />
                       <button class="btn-lime" id="ai-key-save">Save</button>
                     </div>
-                    <a class="ai-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key from Google AI Studio</a>
+                    <a class="ai-link" id="ai-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key from Google AI Studio</a>
                   </div>
                   <div id="ai-key-saved" style="display:none; margin-top:10px">
-                    <span class="ai-ok">AI key saved on this phone</span>
+                    <span class="ai-ok" id="ai-key-saved-label">AI key saved on this phone</span>
                     <button class="ai-link-btn" id="ai-key-change">Change key</button>
                   </div>
                   <div id="ai-status" style="display:none; margin-top:14px"></div>
@@ -2974,25 +2980,44 @@
       });
 
       // AI photo scan — Gemini vision, key stored on-device only
-      var AI_KEY = "wefit_gemini_key";
-      function aiKey(){ try{ return localStorage.getItem(AI_KEY) || ""; }catch(e){ return ""; } }
+      // AI photo scan — model picker, each key stored on-device only
+      var AI_MODELS = {
+        gemini: { label: "Gemini", keyName: "wefit_gemini_key", keyUrl: "https://aistudio.google.com/apikey", keyText: "Get a free key from Google AI Studio", free: true },
+        groq: { label: "Groq", keyName: "wefit_groq_key", keyUrl: "https://console.groq.com/keys", keyText: "Get a free key from Groq Console", free: true },
+        openai: { label: "OpenAI", keyName: "wefit_openai_key", keyUrl: "https://platform.openai.com/api-keys", keyText: "Get a key from OpenAI Platform (paid)", free: false },
+        claude: { label: "Claude", keyName: "wefit_claude_key", keyUrl: "https://console.anthropic.com/settings/keys", keyText: "Get a key from Anthropic Console (paid)", free: false }
+      };
+      function aiModel(){ try{ var m = localStorage.getItem("wefit_ai_model"); return AI_MODELS[m] ? m : "gemini"; }catch(e){ return "gemini"; } }
+      function aiKey(){ try{ return localStorage.getItem(AI_MODELS[aiModel()].keyName) || ""; }catch(e){ return ""; } }
       function aiRefreshKeyUI(){
+        var m = AI_MODELS[aiModel()];
         var has = !!aiKey();
         $("ai-key-box").style.display = has ? "none" : "";
         $("ai-key-saved").style.display = has ? "" : "none";
+        $("ai-key-note").textContent = "One-time setup — paste a " + (m.free ? "free " : "") + m.label + " API key. It stays on this phone only, and is only sent to " + m.label + " to read your photo.";
+        $("ai-key-input").placeholder = "Paste " + m.label + " API key";
+        $("ai-key-link").href = m.keyUrl;
+        $("ai-key-link").textContent = m.keyText;
+        $("ai-key-saved-label").textContent = m.label + " key saved on this phone";
+        document.querySelectorAll("#ai-model-seg button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-model") === aiModel()); });
       }
       $("ai-key-save").addEventListener("click", function(){
         var k = $("ai-key-input").value.trim();
-        if (!k){ toast("Paste your Gemini API key first", true); return; }
-        try{ localStorage.setItem(AI_KEY, k); }catch(e){}
+        if (!k){ toast("Paste your " + AI_MODELS[aiModel()].label + " API key first", true); return; }
+        try{ localStorage.setItem(AI_MODELS[aiModel()].keyName, k); }catch(e){}
         $("ai-key-input").value = "";
         aiRefreshKeyUI();
         toast("Key saved on this phone");
       });
       $("ai-key-change").addEventListener("click", function(){
-        try{ localStorage.removeItem(AI_KEY); }catch(e){}
+        try{ localStorage.removeItem(AI_MODELS[aiModel()].keyName); }catch(e){}
         aiRefreshKeyUI();
         $("ai-key-input").focus();
+      });
+      $("ai-model-seg").addEventListener("click", function(e){
+        var btn = e.target.closest("button"); if (!btn) return;
+        try{ localStorage.setItem("wefit_ai_model", btn.getAttribute("data-model")); }catch(err){}
+        aiRefreshKeyUI();
       });
       // Toggle photo UI vs "coming soon" pill when the capture tabs change
       $("capture-seg").addEventListener("click", function(e){
@@ -3019,7 +3044,7 @@
             $("ai-result").style.display = "none";
             if (!aiKey()){
               $("ai-status").style.display = "";
-              $("ai-status").innerHTML = '<p class="ai-note">Add your free Gemini API key below, then take the photo again — the key is only needed once.</p>';
+              $("ai-status").innerHTML = '<p class="ai-note">Add your ' + AI_MODELS[aiModel()].label + ' API key below, then take the photo again — the key is only needed once.</p>';
               aiRefreshKeyUI();
               return;
             }
@@ -3031,16 +3056,40 @@
         this.value = "";
       });
       function aiAnalyse(b64){
+        var m = aiModel();
         var st = $("ai-status");
         st.style.display = "";
-        st.innerHTML = '<span class="ai-spin"><span class="spinner dark sm"></span>Reading your photo…</span>';
+        st.innerHTML = '<span class="ai-spin"><span class="spinner dark sm"></span>Reading your photo with ' + AI_MODELS[m].label + '…</span>';
         var prompt = "Identify the main dish in this photo of food. Estimate the visible serving in grams and its total calories, protein, carbs and fat. Return ONLY this JSON, no other text: {\"dish\": \"Dish name\", \"grams\": 250, \"kcal\": 320, \"protein\": 12, \"carbs\": 40, \"fat\": 12}. If no food is visible, return {\"dish\": null}.";
-        fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(aiKey()), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }], generationConfig: { response_mime_type: "application/json" } })
-        }).then(function(r){ return r.json(); }).then(function(j){
-          var txt = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
+        var p;
+        if (m === "gemini"){
+          p = fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(aiKey()), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }], generationConfig: { response_mime_type: "application/json" } })
+          }).then(function(r){ return r.json(); }).then(function(j){
+            return j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
+          });
+        } else if (m === "groq" || m === "openai"){
+          var url = m === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.openai.com/v1/chat/completions";
+          var model = m === "groq" ? "meta-llama/llama-4-scout-17b-16e-instruct" : "gpt-4o-mini";
+          p = fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + aiKey() },
+            body: JSON.stringify({ model: model, response_format: { type: "json_object" }, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: "data:image/jpeg;base64," + b64 } }] }] })
+          }).then(function(r){ return r.json(); }).then(function(j){
+            return j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+          });
+        } else {
+          p = fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-api-key": aiKey(), "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+            body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 512, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } }, { type: "text", text: prompt }] }] })
+          }).then(function(r){ return r.json(); }).then(function(j){
+            return j && j.content && j.content[0] && j.content[0].text;
+          });
+        }
+        p.then(function(txt){
           if (!txt) throw new Error("empty");
           var d = JSON.parse(txt);
           if (!d || !d.dish) throw new Error("nofood");
